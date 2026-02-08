@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>شبكة الإعلانات الرقمية</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{margin:0;font-family:system-ui;background:#eef1f5}
+header{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;padding:18px;text-align:center}
+.pages{display:flex;flex-wrap:wrap;justify-content:center;background:#fff;padding:12px}
+.pages button{margin:5px;padding:8px 18px;border:0;border-radius:22px;background:#e3e8ef;font-weight:bold}
+.pages button.active{background:#2a5298;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;padding:18px;max-width:1100px;margin:auto}
+
+.pixel{
+  background:linear-gradient(145deg,#5ddc6f,#43b654);
+  aspect-ratio:1/1;
+  border-radius:6px;
+  position:relative;
+  cursor:pointer;
+  overflow:hidden;
+  border:1px solid rgba(0,0,0,.2);
+  box-shadow:0 3px 6px rgba(0,0,0,.22);
+  transition:.15s
+}
+.pixel:hover{transform:scale(1.05)}
+.pixel:active{transform:scale(.95)}
+
+.pixel.sold{
+  background:linear-gradient(145deg,#e0e0e0,#bdbdbd);
+  border:2px solid gold;
+  box-shadow:0 0 8px rgba(255,215,0,.8)
+}
+
+.pixel img{width:100%;height:100%;object-fit:cover}
+.pixel span{
+  position:absolute;top:6px;left:8px;
+  font-size:11px;color:#fff;
+  background:rgba(0,0,0,.45);
+  padding:3px 7px;border-radius:8px
+}
+
+/* Ripple */
+.pixel::after{
+  content:"";position:absolute;width:25px;height:25px;
+  background:rgba(255,255,255,.7);
+  border-radius:50%;transform:scale(0);opacity:0
+}
+.pixel.ripple::after{animation:ripple .6s ease-out}
+@keyframes ripple{from{transform:scale(0);opacity:.8}to{transform:scale(6);opacity:0}}
+
+.modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.6);
+  display:none;align-items:center;justify-content:center;z-index:10
+}
+.modal-content{
+  background:#fff;padding:22px;width:90%;max-width:420px;border-radius:16px
+}
+.modal-content input,.modal-content select{
+  width:100%;margin-bottom:14px;padding:10px;font-size:14px
+}
+.modal-content button{
+  width:100%;padding:14px;border:0;border-radius:12px;
+  background:#2a5298;color:#fff;font-size:16px
+}
+</style>
+</head>
+
+<body>
+<header>
+  <h2>🟦 شبكة الإعلانات الرقمية</h2>
+  <p id="counter">⬜ المتاح: 10000 | 🟨 المباع: 0</p>
+</header>
+
+<div class="pages" id="pages"></div>
+<div class="grid" id="grid"></div>
+
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <h3>حجز مربع إعلاني</h3>
+    <input type="file" id="imgFile" accept="image/*">
+    <input id="linkInput" placeholder="https://example.com">
+    <button id="payBtn">الدفع و الحجز</button>
+  </div>
+</div>
+
+<script>
+const TOTAL=10000,PER_PAGE=1000,PAGES=10;
+let currentPage=1,selected=null;
+
+let pixels=JSON.parse(localStorage.getItem("pixels"));
+if(!pixels){
+  pixels=[];
+  for(let i=1;i<=TOTAL;i++)pixels.push({id:i,sold:false,img:"",link:""});
+  localStorage.setItem("pixels",JSON.stringify(pixels));
+}
+
+const pages=document.getElementById("pages"),
+grid=document.getElementById("grid"),
+modal=document.getElementById("modal");
+
+for(let i=1;i<=PAGES;i++){
+  const b=document.createElement("button");
+  b.textContent="صفحة "+i;
+  b.onclick=()=>load(i);
+  if(i===1)b.classList.add("active");
+  pages.appendChild(b);
+}
+
+function updateCounter(){
+  const sold=pixels.filter(p=>p.sold).length;
+  counter.textContent=`⬜ المتاح: ${TOTAL-sold} | 🟨 المباع: ${sold}`;
+}
+
+function load(page){
+  currentPage=page;
+  document.querySelectorAll(".pages button").forEach((b,i)=>b.classList.toggle("active",i+1===page));
+  grid.innerHTML="";
+  pixels.slice((page-1)*PER_PAGE,page*PER_PAGE).forEach(p=>{
+    const d=document.createElement("div");
+    d.className="pixel"+(p.sold?" sold":"");
+    if(p.img){const im=document.createElement("img");im.src=p.img;d.appendChild(im);}
+    const s=document.createElement("span");s.textContent=p.id;d.appendChild(s);
+    d.onclick=()=>{
+      d.classList.remove("ripple");void d.offsetWidth;d.classList.add("ripple");
+      if(!p.sold){selected=p;modal.style.display="flex";}
+      else if(p.link)window.open(p.link,"_blank");
+    };
+    grid.appendChild(d);
+  });
+  updateCounter();
+}
+
+payBtn.onclick=()=>{
+  fetch("/api/create-checkout-session",{method:"POST"})
+  .then(r=>r.json())
+  .then(d=>location.href=d.url);
+};
+
+load(1);
+</script>
+</body>
+</html>
